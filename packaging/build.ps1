@@ -37,7 +37,7 @@ try {
         --distpath (Join-Path $build "bin") --workpath (Join-Path $build "work") --specpath $build `
         --collect-submodules sqlalchemy.dialects `
         --hidden-import pyodbc --hidden-import openpyxl --hidden-import dbfread `
-        --hidden-import connectors.sql_connector --hidden-import connectors.dbf_connector --hidden-import connectors.excel_connector `
+        --hidden-import connectors.sql_connector --hidden-import connectors.dbf_connector --hidden-import connectors.excel_connector --hidden-import connectors.qvd_connector `
         --exclude-module pytest --exclude-module tkinter
     if ($LASTEXITCODE -ne 0) { throw "PyInstaller falló" }
 } finally { Pop-Location }

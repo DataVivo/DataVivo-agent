@@ -6,7 +6,7 @@
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-blue)](LICENSE)
 
 Agente local de **[DataVivo](https://datavivo.es/?utm_source=github&utm_medium=readme)** para Windows. Conecta tu programa
-de gestión (SQL Server, MySQL, PostgreSQL, ficheros DBF de FoxPro/Clipper/dBase, Excel y CSV) con Power BI, tu CRM y
+de gestión (SQL Server, MySQL, PostgreSQL, ficheros DBF de FoxPro/Clipper/dBase, Excel, CSV y ficheros QVD de Qlik) con Power BI, tu CRM y
 asistentes de IA, **en modo de solo lectura** y **sin abrir puertos**.
 
 **De un `.DBF` de los 90 a Power BI o a Claude/ChatGPT en 15 minutos, sin migrar nada.**
@@ -16,13 +16,14 @@ asistentes de IA, **en modo de solo lectura** y **sin abrir puertos**.
 
 > Este repositorio es público para que el responsable de IT de tu empresa pueda revisar exactamente qué se instala en
 > el servidor. *Open-source local agent for DataVivo: read-only, outbound-only connector for legacy business data
-> (SQL Server, FoxPro/dBase DBF, Excel) → REST API + MCP server for AI assistants.*
+> (SQL Server, FoxPro/dBase DBF, Excel, Qlik QVD) → REST API + MCP server for AI assistants.*
 
 ## Qué puedes hacer con él
 | Caso | Cómo |
 |---|---|
 | **Power BI / Excel** | El panel genera la consulta Power Query lista para pegar: descarga todas las filas con sus tipos |
 | **Asistentes de IA (MCP)** | Claude, ChatGPT o tus agentes consultan tus tablas en lenguaje natural |
+| **De Qlik a Power BI** | Lee los ficheros `.QVD` de Qlik Sense / QlikView (sin Qlik instalado) y los sirve a Power BI y Excel |
 | **CRM, web, n8n/Make** | API REST con filtros (`?CIUDAD=Madrid&SALDO__gte=100`), JSON o CSV |
 
 ## Descargar

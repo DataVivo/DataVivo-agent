@@ -6,7 +6,7 @@ Para SQL Server: "ODBC Driver 18 for SQL Server" (o el driver ODBC de tu base de
 
 Instalación (5 minutos)
 1. En el panel (paso 2) descarga tu config.yaml y guárdalo en esta carpeta.
-2. Edita config.yaml y elige qué tablas, ficheros DBF u hojas Excel quieres publicar.
+2. Edita config.yaml y elige qué tablas, ficheros DBF, hojas Excel o ficheros QVD de Qlik quieres publicar.
 3. En el panel (paso 3) crea un token de agente.
 4. Abre PowerShell COMO ADMINISTRADOR en esta carpeta y ejecuta:
 

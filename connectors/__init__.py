@@ -19,6 +19,10 @@ def _connector_class(kind: str) -> type[DataConnector]:
         from .excel_connector import ExcelConnector
 
         return ExcelConnector
+    if kind == "qvd":
+        from .qvd_connector import QVDConnector
+
+        return QVDConnector
     raise ValueError(f"Tipo de fuente desconocido: {kind}")
 
 

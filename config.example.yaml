@@ -59,3 +59,15 @@ sources:
       tarifas:
         file: tarifas.csv       # CSV: separador autodetectado (o csv_sep: ";")
         columns: "*"
+
+  # Qlik Sense / QlikView: ficheros .QVD (solo lectura; no necesita Qlik instalado ni licencias)
+  qlik:
+    type: qvd
+    path: C:/Qlik/QVD
+    tables:
+      ventas_qlik:
+        file: Ventas.qvd
+        columns: "*"
+      clientes_qlik:
+        file: Clientes.qvd
+        columns: [ClienteID, Cliente, Region]

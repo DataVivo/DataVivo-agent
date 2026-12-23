@@ -23,7 +23,7 @@ class TableConfig(_Strict):
     table: str | None = None
     schema_: str | None = Field(default=None, alias="schema")
     query: str | None = None
-    # DBF / Excel / CSV: fichero relativo a source.path
+    # DBF / Excel / CSV / QVD: fichero relativo a source.path
     file: str | None = None
     # Excel: hoja (nombre o índice)
     sheet: str | int | None = None
@@ -34,11 +34,11 @@ class TableConfig(_Strict):
 
 
 class SourceConfig(_Strict):
-    type: Literal["sql", "dbf", "excel"]
+    type: Literal["sql", "dbf", "excel", "qvd"]
     url: str | None = None  # SQL: preferir url_file/url_env para no dejar credenciales en este fichero
     url_env: str | None = None
     url_file: str | None = None  # fichero con la cadena de conexión (protegido con ACL por el instalador)
-    path: str | None = None  # DBF/Excel: carpeta base
+    path: str | None = None  # DBF/Excel/QVD: carpeta base
     encoding: str | None = None  # DBF: si se omite se usa el codepage de la cabecera
     csv_sep: str | None = None  # CSV: si se omite se autodetecta
     tables: dict[str, TableConfig]

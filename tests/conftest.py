@@ -37,6 +37,48 @@ def write_dbf(path: Path, fields: list[tuple[str, str, int, int]], records: list
     path.write_bytes(bytes(out))
 
 
+def write_qvd(path: Path, fields: list[tuple[str, str, list[tuple]]], rows: list[list[int | None]]) -> None:
+    """Escribe un QVD mínimo como lo hace Qlik. fields = [(nombre, formato, símbolos)], símbolo = (tipo, número, texto);
+    rows = índice del símbolo por campo (None = NULL). Un campo con un único símbolo y sin nulos usa 0 bits."""
+    def sym(kind, num, txt):
+        if kind == 1:
+            return b"\x01" + struct.pack("<i", num)
+        if kind == 2:
+            return b"\x02" + struct.pack("<d", num)
+        if kind == 4:
+            return b"\x04" + txt.encode() + b"\0"
+        if kind == 5:
+            return b"\x05" + struct.pack("<i", num) + txt.encode() + b"\0"
+        return b"\x06" + struct.pack("<d", num) + txt.encode() + b"\0"
+
+    symbols, meta, bit = b"", [], 0
+    for i, (name, fmt, syms) in enumerate(fields):
+        has_null = any(r[i] is None for r in rows)
+        bias = -2 if has_null else 0
+        top = len(syms) - 1 - bias
+        width = 0 if top == 0 else top.bit_length()
+        raw = b"".join(sym(*s) for s in syms)
+        meta.append((name, fmt, bit, width, bias, len(syms), len(symbols), len(raw)))
+        symbols += raw
+        bit += width
+    size = max(1, (bit + 7) // 8)
+    index = b""
+    for r in rows:
+        value = 0
+        for (name, fmt, off, width, bias, *_), idx in zip(meta, r):
+            stored = (-2 if idx is None else idx) - bias
+            value |= stored << off
+        index += value.to_bytes(size, "little")
+    xml = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\r\n<QvdTableHeader><TableName>T</TableName><Fields>"
+    for name, fmt, off, width, bias, n, so, sl in meta:
+        xml += (f"<QvdFieldHeader><FieldName>{name}</FieldName><BitOffset>{off}</BitOffset><BitWidth>{width}</BitWidth>"
+                f"<Bias>{bias}</Bias><NumberFormat><Type>{fmt}</Type></NumberFormat><NoOfSymbols>{n}</NoOfSymbols>"
+                f"<Offset>{so}</Offset><Length>{sl}</Length></QvdFieldHeader>")
+    xml += (f"</Fields><NoOfRecords>{len(rows)}</NoOfRecords><RecordByteSize>{size}</RecordByteSize>"
+            f"<Offset>{len(symbols)}</Offset><Length>{len(index)}</Length></QvdTableHeader>")
+    path.write_bytes(xml.encode("utf-8") + b"\r\n\0" + symbols + index)
+
+
 @pytest.fixture
 def data_dir(tmp_path: Path) -> Path:
     # SQLite
@@ -75,6 +117,21 @@ def data_dir(tmp_path: Path) -> Path:
          "Unidades": [10, 0, 7], "Fecha": pd.to_datetime(["2024-01-01", "2024-02-01", "2024-03-01"])}
     ).to_excel(tmp_path / "stock.xlsx", sheet_name="Hoja1", index=False)
     (tmp_path / "tarifas.csv").write_text("codigo;precio\nT1;10,5\nT2;20\n", encoding="utf-8")
+
+    # QVD (Qlik): duales, formato moneda, fechas como número de serie, NULL y campo constante con 0 bits
+    write_qvd(
+        tmp_path / "PEDIDOS.qvd",
+        [("PEDIDO", "INTEGER", [(1, 101, None), (1, 102, None), (1, 103, None)]),
+         ("CODIGO", "UNKNOWN", [(5, 1, "001"), (5, 2, "002")]),
+         ("IMPORTE", "MONEY", [(6, 1234.5, "1.234,50 €"), (6, -20.0, "-20,00 €")]),
+         ("FECHA", "DATE", [(5, 46342, "16/11/2026"), (5, 46343, "17/11/2026")]),
+         ("EMPRESA", "UNKNOWN", [(4, None, "Muebles Pérez")]),
+         ("NOTA", "UNKNOWN", [(4, None, "urgente")])],
+        [[0, 0, 0, 0, 0, 0], [1, 1, 1, 1, 0, None], [2, 0, 0, None, 0, None]],
+    )
+    import shutil
+
+    shutil.copy(Path(__file__).parent / "fixtures" / "ventas_pyqvd.qvd", tmp_path / "ventas.qvd")
     return tmp_path
 
 
@@ -109,6 +166,14 @@ def config(data_dir: Path) -> AgentConfig:
                         "tarifas": {"file": "tarifas.csv", "columns": "*"},
                     },
                     "csv_sep": ";",
+                },
+                "qlik": {
+                    "type": "qvd",
+                    "path": str(data_dir),
+                    "tables": {
+                        "pedidos": {"file": "PEDIDOS.qvd", "columns": "*"},
+                        "ventas_qlik": {"file": "ventas.qvd", "columns": ["ID", "CLIENTE", "IMPORTE", "FECHA"]},
+                    },
                 },
             },
         }

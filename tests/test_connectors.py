@@ -4,7 +4,7 @@ import json
 import pytest
 
 from agent import Agent
-from connectors import InvalidRequestError, build_resources
+from connectors import ConnectorError, InvalidRequestError, build_resources
 from protocol import Filter
 
 
@@ -126,10 +126,56 @@ def test_csv(resources):
     assert rows == [{"codigo": "T2", "precio": "20"}]
 
 
+# ---- QVD (Qlik) -------------------------------------------------------------------
+def test_qvd_types_duals_nulls(resources):
+    schema = {c.name: c.type for c in resources["pedidos"][0].get_schema()["pedidos"]}
+    assert schema == {"PEDIDO": "int", "CODIGO": "str", "IMPORTE": "float", "FECHA": "date", "EMPRESA": "str",
+                      "NOTA": "str"}
+    rows = q(resources, "pedidos")
+    assert rows[0] == {"PEDIDO": 101, "CODIGO": "001", "IMPORTE": 1234.5, "FECHA": "2026-11-16",
+                       "EMPRESA": "Muebles Pérez", "NOTA": "urgente"}
+    assert rows[1]["NOTA"] is None and rows[2]["FECHA"] is None
+    assert rows[2]["EMPRESA"] == "Muebles Pérez"  # campo constante (0 bits por registro)
+    rows = q(resources, "pedidos", filters=[Filter(field="importe", op="gt", value="0"),
+                                            Filter(field="CODIGO", value="001")], fields=["pedido"])
+    assert rows == [{"PEDIDO": 101}, {"PEDIDO": 103}]
+    assert [r["PEDIDO"] for r in q(resources, "pedidos", limit=1, offset=2)] == [103]
+
+
+def test_qvd_written_by_independent_library(resources):
+    # Fichero generado con pyqvd (otra implementación del formato), con columnas fuera de la lista blanca
+    schema = [c.name for c in resources["ventas_qlik"][0].get_schema()["ventas_qlik"]]
+    assert schema == ["ID", "CLIENTE", "IMPORTE", "FECHA"]
+    rows = q(resources, "ventas_qlik")
+    assert rows[0] == {"ID": 1, "CLIENTE": "Carpintería Hermanos Gil", "IMPORTE": 2890.75, "FECHA": "2026-11-16"}
+    assert rows[2]["CLIENTE"] is None and rows[3]["FECHA"] is None and rows[4]["CLIENTE"] == "Ñandú & Cía"
+    assert q(resources, "ventas_qlik", filters=[Filter(field="CLIENTE", op="like", value="%ebro%")])[0]["ID"] == 2
+    with pytest.raises(InvalidRequestError):
+        q(resources, "ventas_qlik", fields=["ALTA"])  # existe en el QVD pero no está publicada
+
+
+def test_qvd_reloaded_when_qlik_rewrites_file(resources, data_dir):
+    from conftest import write_qvd
+    import os
+
+    assert len(q(resources, "pedidos")) == 3
+    write_qvd(data_dir / "PEDIDOS.qvd", [("PEDIDO", "INTEGER", [(1, 7, None)]), ("TOTAL", "REAL", [(2, 9.5, None)])],
+              [[0, 0]])
+    st = os.stat(data_dir / "PEDIDOS.qvd")
+    os.utime(data_dir / "PEDIDOS.qvd", ns=(st.st_atime_ns, st.st_mtime_ns + 10_000_000))
+    assert q(resources, "pedidos") == [{"PEDIDO": 7, "TOTAL": 9.5}]
+
+
+def test_qvd_rejects_bad_files(resources, data_dir):
+    (data_dir / "PEDIDOS.qvd").write_bytes(b"esto no es un qvd")
+    with pytest.raises(ConnectorError):
+        q(resources, "pedidos")
+
+
 # ---- Agente ------------------------------------------------------------------------
 def test_agent_handle(config):
     agent = Agent(config)
-    assert {r.name for r in agent.catalog()} == {"clientes", "madrid", "articulos", "stock", "tarifas"}
+    assert {r.name for r in agent.catalog()} == {"clientes", "madrid", "articulos", "stock", "tarifas", "pedidos", "ventas_qlik"}
 
     async def run(msg):
         return await agent.handle(json.dumps(msg))
